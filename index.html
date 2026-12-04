@@ -92,12 +92,33 @@ ul.flags{margin:0;padding:0;list-style:none;display:grid;gap:8px;font-size:.92re
 ul.flags li{padding:10px 12px;border-radius:8px;background:var(--a2);border-left:3px solid var(--a)}
 ul.flags li.ok{background:var(--g2);border-left-color:var(--g)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* portada pública */
+.hero{border:0;color:#fff;background:linear-gradient(135deg,#0f6cbd,#5b5fc7 60%,#8b5cf6);box-shadow:var(--s16);position:relative;overflow:hidden}
+.hero::after{content:"";position:absolute;right:-60px;top:-60px;width:220px;height:220px;border-radius:50%;background:rgba(255,255,255,.12);animation:float 7s ease-in-out infinite alternate}
+@keyframes float{to{transform:translate(-24px,18px) scale(1.1)}}
+.hero h2{color:#fff;font-size:1.05rem;opacity:.9;margin-bottom:4px}.hero .big{font:700 clamp(2.6rem,9vw,4rem)/1 "Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.hero p{margin:6px 0 0;opacity:.9}
+#home .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px}#home .grid .card{margin:0}
+.races{list-style:none;margin:0;padding:0;display:grid;gap:8px}.races li{display:flex;justify-content:space-between;gap:12px;padding:10px 12px;border-radius:8px;background:var(--bg2);border:1px solid var(--line)}
+.races b{font-weight:600}.races span{color:var(--mut);white-space:nowrap}
+#home .enter{margin-top:16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
 </style>
 </head>
 <body>
 <main>
 <header class="top"><div><h1>Diario de rendimiento</h1><p id="hello"></p></div><span class="chip" id="streak" hidden></span></header>
 <p id="state" role="status">Cargando…</p>
+
+<section id="home" hidden>
+  <div class="card hero"><h2 id="h-race">Próxima carrera</h2><div class="big" id="h-days">—</div><p id="h-sub"></p></div>
+  <div class="grid">
+    <div class="card"><h2>Esta semana</h2><div class="kpis" id="h-kpis"></div><p class="hint" id="h-upd"></p></div>
+    <div class="card"><h2>Kilómetros por semana</h2><svg class="ch" id="h-chart" viewBox="0 0 600 110" preserveAspectRatio="none" role="img" aria-label="Kilómetros por semana"></svg><p class="hint" id="h-chart-n"></p></div>
+    <div class="card"><h2>Calendario 2027</h2><ul class="races" id="h-races"></ul></div>
+  </div>
+  <div class="enter"><button class="save" id="b-enter">Entrar con mi clave</button><span class="hint">Peso, sensaciones, suplementos y analíticas son privados.</span></div>
+</section>
 
 <section id="setup" class="card" hidden>
   <h2>Conectar con tu repositorio de datos</h2>
@@ -243,7 +264,7 @@ async function sync(){
       const c=await pull('coros/'+m+'.json');if(c)coros[m]=c;
     }
     LS.set('months',months);LS.set('coros',coros);LS.set('dirty',[...dirty]);
-    say('Sincronizado '+new Date().toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'})+'.');
+    say('Sincronizado '+new Date().toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'})+'.');publish();
   }catch(e){
     LS.set('dirty',[...dirty]);
     say(e.status===401||e.status===403?'La clave no es válida o no tiene permiso sobre el repositorio. Revísala en Ajustes.':dirty.size?'Sin conexión: hay cambios guardados en este dispositivo pendientes de subir.':'Sin conexión: se muestran los últimos datos descargados.',true);
@@ -353,9 +374,43 @@ function refresh(){
   table($('#t-dias'),['Fecha','Peso','Sueño','Piernas','Energía','Sesión','Min','Esfuerzo','Dolor','Suplementos'],range(13,0).reverse().map(d=>{const a=day(d).am||{},p=day(d).pm||{};return [d,a.peso,a.sueno,a.piernas,a.energia,p.tipo,p.min,p.rpe,p.dolor,p.sups?Object.keys(p.sups).join(', '):null]}));
 }
 
+
+// ---------- portada pública ----------
+const RACES=[['2027-02-06','Epic Trail Villa de Cartes','30 km · +1.900 m'],['2027-03-21','Trail de Riotuerto','15 km · +800 m'],['2027-04-04','Trail Peña Cabarga','28 km · +1.900 m'],['2027-04-24','Trail de la Picota','14 km'],['2027-05-02','Media Maratón de Santander','21,1 km'],['2027-05-15','Kilómetro Vertical de Fuente Dé','2,6 km · +972 m'],['2027-05-22','El Soplao Speed Trail','21,2 km · +844 m'],['2027-06-12','Andorra by UTMB 50K','50 km · +3.400 m']];
+const dleft=f=>Math.round((Date.parse(f+'T12:00:00')-Date.parse(today()+'T12:00:00'))/864e5);
+async function home(){
+  $('#app').hidden=true;$('#setup').hidden=true;$('#home').hidden=false;say('');
+  $('#hello').textContent=new Date().toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long'});
+  const up=RACES.filter(r=>dleft(r[0])>=0),A=RACES[RACES.length-1];
+  $('#h-race').textContent='Objetivo: '+A[1];$('#h-days').textContent=dleft(A[0])>=0?dleft(A[0])+' días':'Completada';$('#h-sub').textContent=A[2]+' · 12 de junio de 2027';
+  const R=$('#h-races');R.textContent='';up.slice(0,5).forEach(r=>{const li=el('li');li.appendChild(el('b',r[1]));li.appendChild(el('span',dleft(r[0])===0?'hoy':'en '+dleft(r[0])+' días'));R.appendChild(li)});
+  const get=async u=>{try{const r=await fetch(u,{cache:'no-store'});return r.ok?await r.json():null}catch(e){return null}};
+  const [p,a]=await Promise.all([get('public.json'),get('public-app.json')]);
+  const K=$('#h-kpis');K.textContent='';const k=(l,v)=>{const d=el('div',null,'kpi');d.appendChild(el('span',l));d.appendChild(el('b',v));K.appendChild(d)};
+  if(p&&p.semana){k('Kilómetros',fmt(+p.semana.km,1));k('Horas',fmt(+p.semana.horas,1));k('Sesiones',String(+p.semana.sesiones||0))}
+  if(a){if(a.racha!=null)k('Días seguidos registrados',String(+a.racha));if(a.fuerza!=null)k('Sesiones de fuerza',String(+a.fuerza))}
+  if(!K.children.length)K.appendChild(el('p','Todavía no hay datos publicados.','hint'));
+  $('#h-upd').textContent=p&&p.actualizado?'Datos de entrenamiento actualizados el '+String(p.actualizado).slice(0,10)+'.':'';
+  const wk=p&&Array.isArray(p.km_semanas)?p.km_semanas.map(Number).filter(isFinite):[];
+  if(wk.length){bars($('#h-chart'),wk);$('#h-chart-n').textContent='Últimas '+wk.length+' semanas; la barra oscura es la actual.'}else $('#h-chart-n').textContent='Sin datos todavía.';
+}
+$('#b-enter').onclick=()=>{$('#home').hidden=true;$('#setup').hidden=false;say('Conecta tu repositorio de datos para empezar.')};
+// la aplicación publica solo racha y fuerza, y solo si la clave tiene permiso sobre el repositorio de la aplicación
+let pubOff=false;
+async function publish(){
+  if(pubOff||!cfg||!location.hostname.endsWith('.github.io'))return;
+  let st=0;for(let i=day(today()).am||day(today()).pm?0:1;i<400;i++){const d=day(ago(i));if(d.am||d.pm)st++;else break}
+  const fz=range(6,0).map(d=>day(d).pm).filter(Boolean).reduce((s,p)=>s+(p.fuerzaA?1:0)+(p.fuerzaB?1:0),0);
+  const body=JSON.stringify({racha:st,fuerza:fz});if(LS.get('pub','')===body)return;
+  const repo=location.hostname.split('.')[0]+'/'+location.pathname.split('/')[1],u='https://api.github.com/repos/'+repo+'/contents/public-app.json',h={Authorization:'Bearer '+cfg.token,Accept:'application/vnd.github+json'};
+  try{const g=await fetch(u,{headers:h,cache:'no-store'});if(g.status!==200&&g.status!==404){pubOff=true;return}const sha=g.status===200?(await g.json()).sha:undefined;
+    const r=await fetch(u,{method:'PUT',headers:{...h,'Content-Type':'application/json'},body:JSON.stringify({message:'resumen publico',content:b64e(body),...(sha?{sha}:{})})});
+    if(r.ok)LS.set('pub',body);else pubOff=true}catch(e){}
+}
+
 // ---------- arranque ----------
 $$('nav button').forEach(b=>b.onclick=()=>{$$('nav button').forEach(x=>x.setAttribute('aria-selected',String(x===b)));$$('#app > section').forEach(s=>s.hidden=s.id!==b.dataset.tab);refresh()});
-function start(){$('#setup').hidden=true;$('#app').hidden=false;$('#cfg-repo').textContent='Repositorio de datos: '+cfg.repo;fillAm();fillPm();if(new Date().getHours()>=15)$('nav [data-tab=pm]').click();refresh();sync()}
+function start(){$('#home').hidden=true;$('#setup').hidden=true;$('#app').hidden=false;$('#cfg-repo').textContent='Repositorio de datos: '+cfg.repo;fillAm();fillPm();if(new Date().getHours()>=15)$('nav [data-tab=pm]').click();refresh();sync()}
 $('#f-setup').onsubmit=async e=>{e.preventDefault();const f=e.target,m=f.querySelector('.msg');cfg={repo:f.repo.value.trim().replace(/^https:\/\/github\.com\//,'').replace(/\/$/,''),token:f.token.value.trim()};
   m.className='msg';m.textContent='Comprobando…';
   try{const r=await fetch('https://api.github.com/repos/'+cfg.repo,{headers:{Authorization:'Bearer '+cfg.token,Accept:'application/vnd.github+json'}});if(!r.ok)throw 0;LS.set('cfg',cfg);f.token.value='';start()}
@@ -363,10 +418,10 @@ $('#f-setup').onsubmit=async e=>{e.preventDefault();const f=e.target,m=f.querySe
 $('#b-sync').onclick=sync;
 $('#b-copy').onclick=async()=>{const m=$('#cfg-msg');try{await navigator.clipboard.writeText(JSON.stringify({months,coros},null,1));m.className='msg';m.textContent='Datos copiados al portapapeles.'}catch(e){m.className='msg bad';m.textContent='El navegador no permitió copiar.'}};
 $('#b-out').onclick=()=>{if(dirty.size){$('#cfg-msg').className='msg bad';$('#cfg-msg').textContent='Hay cambios sin subir. Sincroniza antes de desconectar.';return}
-  ['cfg','months','coros','dirty'].forEach(LS.del);cfg=null;months={};coros={};$('#app').hidden=true;$('#setup').hidden=false;say('Dispositivo desconectado.')};
+  ['cfg','months','coros','dirty'].forEach(LS.del);cfg=null;months={};coros={};home()};
 addEventListener('online',sync);document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
-if(cfg)start();else{$('#setup').hidden=false;say('Conecta tu repositorio de datos para empezar.')}
+if(cfg)start();else home()
 </script>
 </body>
 </html>
