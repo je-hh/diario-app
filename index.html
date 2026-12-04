@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1f5c45">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg">
+<title>Diario de rendimiento</title>
+<style>
+:root{--bg:#f6f4ef;--card:#fffdf9;--ink:#1d2420;--mut:#5d6a63;--line:#dcd8cd;--acc:#1f5c45;--acc2:#e3efe8;--warn:#a4481f;--g:#2e7d54;--a:#b7791f;--r:#b23b2e}
+@media (prefers-color-scheme:dark){:root{--bg:#151a17;--card:#1d2420;--ink:#e9ece8;--mut:#9aa69f;--line:#33403a;--acc:#7cc4a2;--acc2:#23342c;--warn:#e39a6f;--g:#5fbf8f;--a:#e0b25a;--r:#e8796c}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:720px;margin:0 auto;padding:16px 14px 72px}
+h1{font-size:1.35rem;margin:0}h2{font-size:1.02rem;margin:0 0 10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
+button,input,select,textarea{font:inherit;color:inherit}
+#state{font-size:.82rem;color:var(--mut);margin:2px 0 12px;min-height:1.2em}#state.bad{color:var(--warn)}
+nav{display:flex;gap:6px;margin-bottom:12px;overflow-x:auto}
+nav button{flex:1;min-width:max-content;padding:8px 12px;border:1px solid var(--line);background:var(--card);border-radius:999px;cursor:pointer}
+nav button[aria-selected=true]{background:var(--acc);border-color:var(--acc);color:var(--bg);font-weight:600}
+section[hidden],[hidden]{display:none!important}
+form{display:grid;gap:13px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}@media (max-width:460px){.row{grid-template-columns:1fr}}
+.fld{display:grid;gap:4px;font-size:.86rem;color:var(--mut)}
+input,select,textarea{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+textarea{min-height:56px;resize:vertical}
+.scale{display:flex;gap:6px;flex-wrap:wrap}
+.scale button{width:40px;height:40px;border:1px solid var(--line);border-radius:8px;background:var(--bg);cursor:pointer}
+.scale button[aria-pressed=true]{background:var(--acc);color:var(--bg);border-color:var(--acc);font-weight:600}
+.checks{display:grid;gap:8px}.checks label{display:flex;gap:10px;align-items:center;color:var(--ink);font-size:.95rem}
+.checks input{width:22px;height:22px;flex:none}
+.hint{font-size:.78rem;color:var(--mut)}
+.save{padding:11px 16px;border:0;border-radius:8px;background:var(--acc);color:var(--bg);font-weight:600;cursor:pointer}
+.save:disabled{opacity:.5}.ghost{padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:none;cursor:pointer}
+.msg{font-size:.86rem;color:var(--acc);min-height:1.2em;margin:0}.msg.bad{color:var(--warn)}
+#light{display:flex;gap:12px;align-items:center}
+#dot{width:44px;height:44px;border-radius:50%;background:var(--line);flex:none}
+#light b{display:block;font-size:1.05rem}#light span{font-size:.86rem;color:var(--mut)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}
+.kpi{background:var(--acc2);border-radius:10px;padding:10px}.kpi b{display:block;font-size:1.25rem;line-height:1.2}
+.kpi span,.kpi small{font-size:.76rem;color:var(--mut);display:block}
+table{width:100%;border-collapse:collapse;font-size:.84rem}th,td{text-align:left;padding:5px 7px;border-bottom:1px solid var(--line);white-space:nowrap}
+th{color:var(--mut);font-weight:500}.scroll{overflow-x:auto}
+svg.ch{width:100%;height:110px;display:block}
+ul.flags{margin:0;padding-left:18px;font-size:.9rem}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>Diario de rendimiento</h1>
+<p id="state" role="status">Cargando…</p>
+
+<section id="setup" class="card" hidden>
+  <h2>Conectar con tu repositorio de datos</h2>
+  <p class="hint">La clave se guarda solo en este dispositivo. Debe ser una clave de acceso de GitHub de alcance limitado, con permiso de lectura y escritura de contenido únicamente sobre el repositorio privado de datos.</p>
+  <form id="f-setup">
+    <label class="fld">Repositorio de datos (usuario/repositorio)<input name="repo" required placeholder="usuario/diario-datos" autocomplete="off"></label>
+    <label class="fld">Clave de acceso<input name="token" type="password" required autocomplete="off"></label>
+    <button class="save">Conectar</button><p class="msg" role="status"></p>
+  </form>
+</section>
+
+<div id="app" hidden>
+<div class="card" id="light"><div id="dot"></div><div><b id="l-t">Sin datos de hoy</b><span id="l-s">Rellena el registro de la mañana.</span></div></div>
+<nav role="tablist">
+  <button data-tab="am" aria-selected="true">Mañana</button><button data-tab="pm" aria-selected="false">Noche</button>
+  <button data-tab="med" aria-selected="false">Medidas</button><button data-tab="inf" aria-selected="false">Informes</button>
+  <button data-tab="cfg" aria-selected="false">Ajustes</button>
+</nav>
+
+<section id="am" class="card">
+  <h2>Al levantarte</h2>
+  <form id="f-am">
+    <div class="row"><label class="fld">Fecha<input type="date" name="fecha" required></label>
+    <label class="fld">Peso en ayunas (kg)<input type="number" name="peso" step="0.1" min="40" max="120" inputmode="decimal"></label></div>
+    <div class="fld">Calidad del sueño <span class="hint">1 muy mala · 5 muy buena</span><div class="scale" data-name="sueno" data-max="5"></div></div>
+    <div class="fld">Piernas <span class="hint">1 muy cargadas · 5 frescas</span><div class="scale" data-name="piernas" data-max="5"></div></div>
+    <div class="fld">Energía y ganas <span class="hint">1 nada · 5 a tope</span><div class="scale" data-name="energia" data-max="5"></div></div>
+    <button class="save">Guardar mañana</button><p class="msg" role="status"></p>
+  </form>
+</section>
+
+<section id="pm" class="card" hidden>
+  <h2>Antes de dormir</h2>
+  <form id="f-pm">
+    <label class="fld">Fecha<input type="date" name="fecha" required></label>
+    <div class="row"><label class="fld">Sesión de hoy<select name="tipo"><option value="">Descanso</option><option>Rodaje fácil</option><option>Umbral</option><option>Cuestas</option><option>Tirada larga</option><option>Monte suave</option><option>Bici suave</option><option>Carrera</option><option>Otro</option></select></label>
+    <label class="fld">Duración (min)<input type="number" name="min" min="0" max="1200" inputmode="numeric"></label></div>
+    <div class="fld">Esfuerzo percibido <span class="hint">1 paseo · 10 máximo</span><div class="scale" data-name="rpe" data-max="10"></div></div>
+    <div class="row"><label class="fld">Hidratos entrenando (g)<input type="number" name="hc" min="0" max="1500" inputmode="numeric"></label>
+    <label class="fld">Líquido entrenando (mL)<input type="number" name="ml" min="0" max="10000" inputmode="numeric"></label></div>
+    <div class="row"><label class="fld">Sodio entrenando (mg)<input type="number" name="na" min="0" max="20000" inputmode="numeric"></label>
+    <label class="fld">Estómago<select name="gi"><option value="">—</option><option>Perfecto</option><option>Algo pesado</option><option>Náuseas o flato</option><option>Tuve que parar</option></select></label></div>
+    <label class="fld">¿Respetaste el tope de pulso?<select name="tope"><option value="">—</option><option>Sí</option><option>A ratos no</option><option>No</option><option>No aplica</option></select></label>
+    <div class="fld">Fuerza<div class="checks"><label><input type="checkbox" name="fuerzaA">Fuerza A hecha</label><label><input type="checkbox" name="fuerzaB">Fuerza B hecha</label></div></div>
+    <div class="fld">Molestia o dolor <span class="hint">0 nada · 10 no puedo correr</span><div class="scale" data-name="dolor" data-min="0" data-max="10"></div></div>
+    <label class="fld">Zona de la molestia<input name="zona" maxlength="80" placeholder="Aquiles izquierdo, rodilla derecha…"></label>
+    <div class="fld">Estrés del día <span class="hint">1 ninguno · 5 mucho</span><div class="scale" data-name="estres" data-max="5"></div></div>
+    <div class="fld">Suplementos de hoy <span class="hint">Marcados los que tocan según tu pauta</span><div class="checks" id="sups"></div></div>
+    <div class="row"><label class="fld">Hidratos del día<select name="hidratos"><option value="">—</option><option>Bajos</option><option>Normales</option><option>Altos</option></select></label>
+    <label class="fld">Pescado azul hoy<select name="pescado"><option value="">—</option><option>Sí</option><option>No</option></select></label></div>
+    <label class="fld">Notas<textarea name="notas" maxlength="600"></textarea></label>
+    <button class="save">Guardar noche</button><p class="msg" role="status"></p>
+  </form>
+</section>
+
+<section id="med" class="card" hidden>
+  <h2>Medidas puntuales</h2>
+  <form id="f-med">
+    <div class="row"><label class="fld">Fecha<input type="date" name="fecha" required></label>
+    <label class="fld">Tipo<select name="tipo" id="m-tipo"><option value="sudor">Test de sudoración</option><option value="analitica">Analítica</option><option value="tension">Tensión arterial</option><option value="control">Control a 145 ppm</option></select></label></div>
+    <div data-for="sudor"><div class="row"><label class="fld">Peso antes (kg)<input type="number" name="antes" step="0.1" inputmode="decimal"></label><label class="fld">Peso después (kg)<input type="number" name="despues" step="0.1" inputmode="decimal"></label></div>
+      <div class="row" style="margin-top:10px"><label class="fld">Bebido (mL)<input type="number" name="bebido" inputmode="numeric"></label><label class="fld">Duración (min)<input type="number" name="dur" inputmode="numeric"></label></div>
+      <label class="fld" style="margin-top:10px">Temperatura (°C)<input type="number" name="temp" inputmode="numeric"></label></div>
+    <div data-for="analitica" hidden><div class="row"><label class="fld">Ferritina (ng/mL)<input type="number" name="ferritina" step="0.1" inputmode="decimal"></label><label class="fld">Hemoglobina (g/dL)<input type="number" name="hb" step="0.1" inputmode="decimal"></label></div>
+      <div class="row" style="margin-top:10px"><label class="fld">Vitamina D 25-OH (ng/mL)<input type="number" name="vitd" step="0.1" inputmode="decimal"></label><label class="fld">TSH (mUI/L)<input type="number" name="tsh" step="0.01" inputmode="decimal"></label></div>
+      <div class="row" style="margin-top:10px"><label class="fld">B12 (pg/mL)<input type="number" name="b12" inputmode="numeric"></label><label class="fld">Homocisteína (µmol/L)<input type="number" name="hcy" step="0.1" inputmode="decimal"></label></div></div>
+    <div data-for="tension" hidden><div class="row"><label class="fld">Sistólica<input type="number" name="sis" inputmode="numeric"></label><label class="fld">Diastólica<input type="number" name="dia" inputmode="numeric"></label></div></div>
+    <div data-for="control" hidden><div class="row"><label class="fld">Ritmo medio (min:s por km)<input name="ritmo" placeholder="5:45" pattern="\d{1,2}:\d{2}"></label><label class="fld">Pulso medio (ppm)<input type="number" name="fc" inputmode="numeric"></label></div>
+      <p class="hint">40 minutos en llano, mismo recorrido, pulso estable en torno a 145.</p></div>
+    <label class="fld">Notas<textarea name="notas" maxlength="400"></textarea></label>
+    <button class="save">Guardar medida</button><p class="msg" role="status"></p>
+  </form>
+</section>
+
+<section id="inf" hidden>
+  <div class="card"><h2>Esta semana frente a la anterior</h2><div class="kpis" id="kpis"></div></div>
+  <div class="card"><h2>Avisos</h2><ul class="flags" id="flags"></ul></div>
+  <div class="card"><h2>Carga interna semanal (esfuerzo × minutos)</h2><svg class="ch" id="c-load" viewBox="0 0 600 110" preserveAspectRatio="none" role="img" aria-label="Carga interna por semana"></svg><p class="hint" id="c-load-n"></p></div>
+  <div class="card"><h2>Peso, 28 días</h2><svg class="ch" id="c-peso" viewBox="0 0 600 110" preserveAspectRatio="none" role="img" aria-label="Peso"></svg><p class="hint" id="c-peso-n"></p></div>
+  <div class="card"><h2>Hidratos por hora en sesiones de 90 min o más</h2><div class="scroll"><table id="t-hc"></table></div></div>
+  <div class="card"><h2>Control a 145 ppm</h2><div class="scroll"><table id="t-ctl"></table></div></div>
+  <div class="card"><h2>Últimos 14 días</h2><div class="scroll"><table id="t-dias"></table></div></div>
+</section>
+
+<section id="cfg" class="card" hidden>
+  <h2>Ajustes</h2>
+  <p class="hint" id="cfg-repo"></p>
+  <p><button class="ghost" id="b-sync">Sincronizar ahora</button> <button class="ghost" id="b-copy">Copiar todos mis datos</button> <button class="ghost" id="b-out">Desconectar este dispositivo</button></p>
+  <p class="msg" id="cfg-msg" role="status"></p>
+</section>
+</div>
+</main>
+<script>
+'use strict';
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const LS={get:(k,d)=>{try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}},del:k=>{try{localStorage.removeItem(k)}catch(e){}}};
+const iso=d=>{const z=new Date(d.getTime()-d.getTimezoneOffset()*6e4);return z.toISOString().slice(0,10)};
+const today=()=>iso(new Date()),ago=n=>{const d=new Date();d.setDate(d.getDate()-n);return iso(d)};
+const state=$('#state');const say=(t,bad)=>{state.textContent=t;state.className=bad?'bad':''};
+// Pauta de suplementos por día de la semana (0 domingo … 6 sábado)
+const SUPS=[{k:'creatina',n:'Creatina 3 g',d:[0,1,2,3,4,5,6]},{k:'hierro',n:'Hierro',d:[2,4]},{k:'multi',n:'Multivitamínico',d:[1,3,5]}];
+let cfg=LS.get('cfg',null);            // {repo, token}
+let months=LS.get('months',{});        // {'2026-12':{days:{},medidas:[]}}
+let shas={};                           // sha por archivo en esta sesión
+let coros=LS.get('coros',{});          // {'2026-12':{days:{fecha:{hrv,hrv_min,rhr,sueno_h}}}}
+let dirty=new Set(LS.get('dirty',[])); // meses con cambios sin subir
+
+// ---------- GitHub ----------
+const b64e=s=>{const b=new TextEncoder().encode(s);let o='';for(let i=0;i<b.length;i+=8192)o+=String.fromCharCode.apply(null,b.subarray(i,i+8192));return btoa(o)};
+const b64d=s=>new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g,'')),c=>c.charCodeAt(0)));
+async function gh(path,opt={}){
+  const r=await fetch('https://api.github.com/repos/'+cfg.repo+'/contents/'+path,{...opt,cache:'no-store',headers:{Authorization:'Bearer '+cfg.token,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28',...(opt.body?{'Content-Type':'application/json'}:{})}});
+  if(r.status===404)return null;
+  if(!r.ok){const e=new Error('GitHub '+r.status);e.status=r.status;throw e}
+  return r.json();
+}
+async function pull(path){const j=await gh(path);if(!j)return null;shas[path]=j.sha;return JSON.parse(b64d(j.content))}
+const empty=()=>({days:{},medidas:[]});
+function mergeMonth(remote,local){ // por día y por bloque gana el guardado más reciente
+  const out=remote||empty();out.days=out.days||{};out.medidas=out.medidas||[];
+  for(const [f,d] of Object.entries(local.days||{})){const r=out.days[f]||{};for(const k of ['am','pm']){if(d[k]&&(!r[k]||(d[k].t||'')>=(r[k].t||'')))r[k]=d[k]}out.days[f]=r}
+  const seen=new Set(out.medidas.map(m=>m.t));for(const m of local.medidas||[])if(!seen.has(m.t))out.medidas.push(m);
+  return out;
+}
+async function pushMonth(m){
+  const path='data/'+m+'.json';
+  for(let i=0;i<3;i++){
+    const remote=await pull(path);const merged=mergeMonth(remote,months[m]||empty());
+    try{const j=await gh(path,{method:'PUT',body:JSON.stringify({message:'diario '+m,content:b64e(JSON.stringify(merged,null,1)),...(shas[path]?{sha:shas[path]}:{})})});
+      shas[path]=j.content.sha;months[m]=merged;return}
+    catch(e){if(e.status!==409&&e.status!==422)throw e}
+  }
+  throw new Error('conflicto');
+}
+let syncing=false;
+async function sync(){
+  if(!cfg||syncing)return;syncing=true;
+  try{
+    for(const m of [...dirty]){await pushMonth(m);dirty.delete(m)}
+    const ms=[today().slice(0,7),ago(31).slice(0,7),ago(62).slice(0,7)];
+    for(const m of new Set(ms)){
+      if(!dirty.has(m)){const r=await pull('data/'+m+'.json');if(r)months[m]=mergeMonth(r,months[m]||empty())}
+      const c=await pull('coros/'+m+'.json');if(c)coros[m]=c;
+    }
+    LS.set('months',months);LS.set('coros',coros);LS.set('dirty',[...dirty]);
+    say('Sincronizado '+new Date().toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'})+'.');
+  }catch(e){
+    LS.set('dirty',[...dirty]);
+    say(e.status===401||e.status===403?'La clave no es válida o no tiene permiso sobre el repositorio. Revísala en Ajustes.':dirty.size?'Sin conexión: hay cambios guardados en este dispositivo pendientes de subir.':'Sin conexión: se muestran los últimos datos descargados.',true);
+  }
+  syncing=false;refresh();
+}
+function touch(fecha){const m=fecha.slice(0,7);months[m]=months[m]||empty();dirty.add(m);LS.set('months',months);LS.set('dirty',[...dirty]);return months[m]}
+
+// ---------- formularios ----------
+$$('.scale').forEach(sc=>{const min=+(sc.dataset.min??1),max=+sc.dataset.max;
+  for(let i=min;i<=max;i++){const b=document.createElement('button');b.type='button';b.textContent=i;b.setAttribute('aria-pressed','false');
+    b.onclick=()=>{const on=b.getAttribute('aria-pressed')==='true';[...sc.children].forEach(c=>c.setAttribute('aria-pressed','false'));if(!on)b.setAttribute('aria-pressed','true')};sc.appendChild(b)}});
+const gS=(f,n)=>{const b=f.querySelector('.scale[data-name='+n+'] [aria-pressed=true]');return b?+b.textContent:null};
+const sS=(f,n,v)=>f.querySelectorAll('.scale[data-name='+n+'] button').forEach(b=>b.setAttribute('aria-pressed',String(v!=null&&+b.textContent===v)));
+const num=v=>v===''||v==null?null:+v;
+const clean=o=>Object.fromEntries(Object.entries(o).filter(([,v])=>v!==null&&v!==''&&v!==false));
+const day=f=>((months[f.slice(0,7)]||{}).days||{})[f]||{};
+const fam=$('#f-am'),fpm=$('#f-pm'),fmed=$('#f-med'),mt=$('#m-tipo');
+$$('input[type=date]').forEach(i=>i.value=today());
+function supBoxes(fecha,saved){const box=$('#sups');box.textContent='';const wd=new Date(fecha+'T12:00:00').getDay();
+  SUPS.forEach(s=>{const l=document.createElement('label'),c=document.createElement('input');c.type='checkbox';c.name='sup_'+s.k;
+    c.checked=saved?!!saved[s.k]:s.d.includes(wd);l.appendChild(c);l.appendChild(document.createTextNode(s.n+(s.d.includes(wd)?'':' (hoy no toca)')));box.appendChild(l)})}
+function fillAm(){const d=day(fam.fecha.value).am||{};fam.peso.value=d.peso??'';['sueno','piernas','energia'].forEach(k=>sS(fam,k,d[k]??null))}
+function fillPm(){const d=day(fpm.fecha.value).pm||{};['tipo','min','hc','ml','na','gi','tope','zona','hidratos','pescado','notas'].forEach(k=>fpm[k].value=d[k]??'');
+  fpm.fuerzaA.checked=!!d.fuerzaA;fpm.fuerzaB.checked=!!d.fuerzaB;['rpe','dolor','estres'].forEach(k=>sS(fpm,k,d[k]??null));supBoxes(fpm.fecha.value,d.sups)}
+fam.fecha.onchange=fillAm;fpm.fecha.onchange=fillPm;
+mt.onchange=()=>$$('#f-med [data-for]').forEach(d=>d.hidden=d.dataset.for!==mt.value);
+function saved(form,txt){const m=form.querySelector('.msg');m.className='msg';m.textContent=txt;sync()}
+fam.onsubmit=e=>{e.preventDefault();const f=fam.fecha.value,mo=touch(f);mo.days[f]=mo.days[f]||{};
+  mo.days[f].am=clean({peso:num(fam.peso.value),sueno:gS(fam,'sueno'),piernas:gS(fam,'piernas'),energia:gS(fam,'energia'),t:new Date().toISOString()});
+  LS.set('months',months);saved(fam,'Guardado en este dispositivo. Subiendo…')};
+fpm.onsubmit=e=>{e.preventDefault();const f=fpm.fecha.value,mo=touch(f);mo.days[f]=mo.days[f]||{};
+  const sups={};SUPS.forEach(s=>{if(fpm['sup_'+s.k].checked)sups[s.k]=true});
+  mo.days[f].pm=clean({tipo:fpm.tipo.value,min:num(fpm.min.value),rpe:gS(fpm,'rpe'),hc:num(fpm.hc.value),ml:num(fpm.ml.value),na:num(fpm.na.value),gi:fpm.gi.value,tope:fpm.tope.value,
+    fuerzaA:fpm.fuerzaA.checked,fuerzaB:fpm.fuerzaB.checked,dolor:gS(fpm,'dolor'),zona:fpm.zona.value.trim(),estres:gS(fpm,'estres'),hidratos:fpm.hidratos.value,pescado:fpm.pescado.value,notas:fpm.notas.value.trim(),t:new Date().toISOString()});
+  mo.days[f].pm.sups=sups;LS.set('months',months);saved(fpm,'Guardado en este dispositivo. Subiendo…')};
+fmed.onsubmit=e=>{e.preventDefault();const t=mt.value,f=fmed.fecha.value,mo=touch(f),o={fecha:f,tipo:t,notas:fmed.notas.value.trim(),t:new Date().toISOString()};
+  ({sudor:['antes','despues','bebido','dur','temp'],analitica:['ferritina','hb','vitd','tsh','b12','hcy'],tension:['sis','dia'],control:['fc']})[t].forEach(k=>o[k]=num(fmed[k].value));
+  if(t==='control')o.ritmo=fmed.ritmo.value.trim();
+  if(t==='sudor'&&o.antes&&o.despues&&o.dur)o.litros_hora=Math.round(((o.antes-o.despues)+(o.bebido||0)/1000)/(o.dur/60)*100)/100;
+  mo.medidas.push(clean(o));LS.set('months',months);fmed.reset();fmed.fecha.value=f;mt.value=t;saved(fmed,'Guardado en este dispositivo. Subiendo…')};
+
+// ---------- análisis ----------
+const avg=a=>a.length?a.reduce((s,x)=>s+x,0)/a.length:null;
+const sd=a=>{if(a.length<2)return null;const m=avg(a);return Math.sqrt(a.reduce((s,x)=>s+(x-m)**2,0)/(a.length-1))};
+const fmt=(v,d=1)=>v==null||!isFinite(v)?'—':v.toFixed(d).replace('.',',');
+const range=(a,b)=>{const o=[];for(let i=a;i>=b;i--)o.push(ago(i));return o}; // de hace a días a hace b días
+const load=f=>{const p=day(f).pm;return p&&p.rpe&&p.min?p.rpe*p.min:0};
+const cor=f=>((coros[f.slice(0,7)]||{}).days||{})[f]||{};
+function light(){
+  const f=today(),am=day(f).am,pmY=day(ago(1)).pm||{},c=cor(f);let pts=0;const why=[];
+  if(!am&&c.hrv==null)return null;
+  if(am){if(am.piernas<=2){pts++;why.push('piernas cargadas')}if(am.sueno<=2){pts++;why.push('mal sueño')}if(am.energia<=2){pts++;why.push('poca energía')}
+    const base=range(28,1).map(d=>day(d).am).filter(a=>a&&a.piernas&&a.sueno&&a.energia).map(a=>a.piernas+a.sueno+a.energia);
+    if(base.length>=7&&am.piernas&&am.sueno&&am.energia){const z=(am.piernas+am.sueno+am.energia-avg(base))/(sd(base)||1);if(z<-1){pts++;why.push('sensaciones por debajo de tu media de 28 días')}}}
+  if(pmY.dolor>=3){pts+=2;why.push('molestia de '+pmY.dolor+' anoche'+(pmY.zona?' ('+pmY.zona+')':''))}
+  if(c.hrv!=null&&c.hrv_min!=null&&c.hrv<c.hrv_min){pts++;why.push('variabilidad del pulso baja')}
+  const rb=range(28,1).map(d=>cor(d).rhr).filter(v=>v!=null);if(c.rhr!=null&&rb.length>=7&&c.rhr>=avg(rb)+5){pts++;why.push('pulso en reposo alto')}
+  if(c.sueno_h!=null&&c.sueno_h<6){pts++;why.push('menos de 6 horas de sueño')}
+  const a7=range(6,0).map(load).reduce((s,x)=>s+x,0),c28=range(27,0).map(load).reduce((s,x)=>s+x,0)/4;if(c28>0&&a7/c28>1.3){pts++;why.push('carga de la semana muy por encima de tu media')}
+  return {pts,why};
+}
+function el(t,x,c){const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e}
+function table(t,h,rows){t.textContent='';if(!rows.length){t.insertRow().insertCell().textContent='Sin registros todavía.';return}
+  const hr=t.createTHead().insertRow();h.forEach(x=>hr.appendChild(el('th',x)));const b=t.createTBody();rows.forEach(r=>{const tr=b.insertRow();r.forEach(c=>tr.insertCell().textContent=c==null||c===''?'—':String(c))})}
+const NS='http://www.w3.org/2000/svg';
+function bars(svg,vals){svg.textContent='';const mx=Math.max(1,...vals),w=600/vals.length;vals.forEach((v,i)=>{const r=document.createElementNS(NS,'rect'),h=v/mx*95;
+  r.setAttribute('x',i*w+4);r.setAttribute('y',105-h);r.setAttribute('width',w-8);r.setAttribute('height',h);r.setAttribute('rx',3);r.setAttribute('fill',i===vals.length-1?'var(--acc)':'var(--line)');svg.appendChild(r)})}
+function line(svg,pts){svg.textContent='';if(pts.length<2)return;const ys=pts.map(p=>p[1]),lo=Math.min(...ys)-.3,hi=Math.max(...ys)+.3;
+  const pl=document.createElementNS(NS,'polyline');pl.setAttribute('points',pts.map(p=>(p[0]*580+10).toFixed(1)+','+(100-(p[1]-lo)/(hi-lo)*90).toFixed(1)).join(' '));
+  pl.setAttribute('fill','none');pl.setAttribute('stroke','var(--acc)');pl.setAttribute('stroke-width','2.5');pl.setAttribute('vector-effect','non-scaling-stroke');svg.appendChild(pl)}
+function refresh(){
+  const L=light(),dot=$('#dot');
+  if(!L){dot.style.background='var(--line)';$('#l-t').textContent='Sin datos de hoy';$('#l-s').textContent='Rellena el registro de la mañana.'}
+  else{const lv=L.pts>=3?2:L.pts===2?1:0;dot.style.background=['var(--g)','var(--a)','var(--r)'][lv];
+    $('#l-t').textContent=['Verde: haz lo previsto','Ámbar: la calidad pasa a rodaje suave','Rojo: descanso o paseo'][lv];
+    $('#l-s').textContent=L.why.length?'Motivos: '+L.why.join(', ')+'.':'Todo dentro de tu rango habitual.'}
+  if($('#inf').hidden)return;
+  const w1=range(6,0),w0=range(13,7),am=(ds,k)=>ds.map(d=>(day(d).am||{})[k]).filter(v=>typeof v==='number'),pm=ds=>ds.map(d=>day(d).pm).filter(Boolean);
+  const K=$('#kpis');K.textContent='';
+  const kpi=(l,a,b,d=1,u='')=>{const k=el('div',null,'kpi');k.appendChild(el('span',l));k.appendChild(el('b',fmt(a,d)+(a==null?'':u)));k.appendChild(el('small','antes: '+fmt(b,d)+(b==null?'':u)));K.appendChild(k)};
+  const L1=w1.map(load),L0=w0.map(load),sum=a=>a.reduce((s,x)=>s+x,0);
+  kpi('Carga interna',sum(L1),sum(L0),0);
+  kpi('Monotonía',sd(L1)?avg(L1)/sd(L1):null,sd(L0)?avg(L0)/sd(L0):null,2);
+  const c28=sum(range(27,0).map(load))/4;kpi('Carga aguda / crónica',c28?sum(L1)/c28:null,null,2);
+  kpi('Peso medio',avg(am(w1,'peso')),avg(am(w0,'peso')),1,' kg');
+  kpi('Sueño (1–5)',avg(am(w1,'sueno')),avg(am(w0,'sueno')));kpi('Piernas (1–5)',avg(am(w1,'piernas')),avg(am(w0,'piernas')));
+  const fz=ds=>pm(ds).reduce((s,p)=>s+(p.fuerzaA?1:0)+(p.fuerzaB?1:0),0);kpi('Sesiones de fuerza',fz(w1),fz(w0),0);
+  const sup=(ds,k)=>pm(ds).filter(p=>p.sups&&p.sups[k]).length;kpi('Creatina (días)',sup(w1,'creatina'),sup(w0,'creatina'),0);
+  const F=$('#flags');F.textContent='';const add=t=>F.appendChild(el('li',t));
+  const pain=pm(w1).filter(p=>p.dolor>=3);if(pain.length)add('Molestia de 3 o más en '+pain.length+' día(s): '+[...new Set(pain.map(p=>p.zona||'zona sin indicar'))].join(', ')+'.');
+  const p1=avg(am(w1,'peso')),p0=avg(am(w0,'peso'));if(p1!=null&&p0!=null&&p0-p1>=.7)add('El peso medio ha bajado '+fmt(p0-p1)+' kg en una semana: puede faltar comida para la carga actual.');
+  if(c28&&sum(L1)/c28>1.3)add('La carga de esta semana supera en más de un 30 % tu media de 4 semanas.');
+  if(sd(L1)&&avg(L1)/sd(L1)>2)add('Monotonía alta: los días se parecen demasiado. Hace falta más contraste entre días duros y suaves.');
+  const tp=pm(w1).filter(p=>p.tope==='No'||p.tope==='A ratos no').length;if(tp>=2)add('El tope de pulso no se respetó en '+tp+' sesiones.');
+  if(fz(w1)<2)add('Menos de 2 sesiones de fuerza esta semana.');
+  if(!F.children.length)add('Sin avisos esta semana.');
+  const wk=[];for(let i=7;i>=0;i--)wk.push(sum(range(i*7+6,i*7).map(load)));bars($('#c-load'),wk);$('#c-load-n').textContent='Últimas 8 semanas; la barra oscura es la actual ('+fmt(wk[7],0)+').';
+  const ps=range(27,0).map((d,i)=>[i/27,(day(d).am||{}).peso]).filter(p=>typeof p[1]==='number');line($('#c-peso'),ps);$('#c-peso-n').textContent=ps.length>1?'De '+fmt(ps[0][1])+' a '+fmt(ps[ps.length-1][1])+' kg.':'Aún no hay suficientes pesos.';
+  const all=range(89,0).reverse();
+  table($('#t-hc'),['Fecha','Sesión','Min','Hidratos g','g/h','mL/h','Sodio mg/h','Estómago'],all.map(d=>[d,day(d).pm]).filter(x=>x[1]&&x[1].min>=90).slice(0,15).map(([d,p])=>[d,p.tipo,p.min,p.hc,p.hc!=null?Math.round(p.hc/(p.min/60)):null,p.ml!=null?Math.round(p.ml/(p.min/60)):null,p.na!=null?Math.round(p.na/(p.min/60)):null,p.gi]));
+  const meds=Object.values(months).flatMap(m=>m.medidas||[]).sort((a,b)=>a.fecha<b.fecha?1:-1);
+  table($('#t-ctl'),['Fecha','Ritmo','Pulso','Notas'],meds.filter(m=>m.tipo==='control').map(m=>[m.fecha,m.ritmo,m.fc,m.notas]));
+  table($('#t-dias'),['Fecha','Peso','Sueño','Piernas','Energía','Sesión','Min','Esfuerzo','Dolor','Suplementos'],range(13,0).reverse().map(d=>{const a=day(d).am||{},p=day(d).pm||{};return [d,a.peso,a.sueno,a.piernas,a.energia,p.tipo,p.min,p.rpe,p.dolor,p.sups?Object.keys(p.sups).join(', '):null]}));
+}
+
+// ---------- arranque ----------
+$$('nav button').forEach(b=>b.onclick=()=>{$$('nav button').forEach(x=>x.setAttribute('aria-selected',String(x===b)));$$('#app > section').forEach(s=>s.hidden=s.id!==b.dataset.tab);refresh()});
+function start(){$('#setup').hidden=true;$('#app').hidden=false;$('#cfg-repo').textContent='Repositorio de datos: '+cfg.repo;fillAm();fillPm();if(new Date().getHours()>=15)$('nav [data-tab=pm]').click();refresh();sync()}
+$('#f-setup').onsubmit=async e=>{e.preventDefault();const f=e.target,m=f.querySelector('.msg');cfg={repo:f.repo.value.trim().replace(/^https:\/\/github\.com\//,'').replace(/\/$/,''),token:f.token.value.trim()};
+  m.className='msg';m.textContent='Comprobando…';
+  try{const r=await fetch('https://api.github.com/repos/'+cfg.repo,{headers:{Authorization:'Bearer '+cfg.token,Accept:'application/vnd.github+json'}});if(!r.ok)throw 0;LS.set('cfg',cfg);f.token.value='';start()}
+  catch(x){cfg=null;m.className='msg bad';m.textContent='No se pudo acceder a ese repositorio con esa clave.'}};
+$('#b-sync').onclick=sync;
+$('#b-copy').onclick=async()=>{const m=$('#cfg-msg');try{await navigator.clipboard.writeText(JSON.stringify({months,coros},null,1));m.className='msg';m.textContent='Datos copiados al portapapeles.'}catch(e){m.className='msg bad';m.textContent='El navegador no permitió copiar.'}};
+$('#b-out').onclick=()=>{if(dirty.size){$('#cfg-msg').className='msg bad';$('#cfg-msg').textContent='Hay cambios sin subir. Sincroniza antes de desconectar.';return}
+  ['cfg','months','coros','dirty'].forEach(LS.del);cfg=null;months={};coros={};$('#app').hidden=true;$('#setup').hidden=false;say('Dispositivo desconectado.')};
+addEventListener('online',sync);document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+if(cfg)start();else{$('#setup').hidden=false;say('Conecta tu repositorio de datos para empezar.')}
+</script>
+</body>
+</html>
