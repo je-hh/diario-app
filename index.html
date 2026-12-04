@@ -115,6 +115,10 @@ ul.flags li.ok{background:var(--g2);border-left-color:var(--g)}
 .kpi b small{display:inline;font-size:.8rem;font-weight:600;color:var(--mut)}
 #home .grid .span2{grid-column:1/-1}
 .marks{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,120px),1fr));gap:8px}
+
+.races li{align-items:center}.races small{display:block;color:var(--mut);font-size:.8rem}.races .rr{text-align:right;display:grid;gap:2px;justify-items:end}
+.races em{font-style:normal;font-size:.72rem;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--acc2);color:var(--acc);white-space:nowrap}
+.races li.done{opacity:.55}
 </style>
 </head>
 <body>
@@ -130,7 +134,7 @@ ul.flags li.ok{background:var(--g2);border-left-color:var(--g)}
     <div class="card"><h2>Horas por semana</h2><div class="chart" id="h-h"></div></div>
     <div class="card span2"><h2>Kilómetros por mes, 2026</h2><div class="chart" id="h-mes"></div></div>
     <div class="card"><h2>Mejores marcas</h2><div class="marks" id="h-marks"></div></div>
-    <div class="card"><h2>Calendario 2027</h2><ul class="races" id="h-races"></ul></div>
+    <div class="card span2"><h2>Calendario 2027</h2><ul class="races" id="h-races"></ul><p class="hint">Ritmo esfuerzo: el ritmo ajustado por desnivel que muestra COROS. Objetivos orientativos, a recalibrar tras Cartes.</p></div>
   </div>
   <div class="enter"><button class="save" id="b-enter">Entrar con mi clave</button><span class="hint">Peso, sensaciones, suplementos y analíticas son privados.</span></div>
 </section>
@@ -441,14 +445,26 @@ function refresh(){
 
 
 // ---------- portada pública ----------
-const RACES=[['2027-02-06','Epic Trail Villa de Cartes','30 km · +1.900 m'],['2027-03-21','Trail de Riotuerto','15 km · +800 m'],['2027-04-04','Trail Peña Cabarga','28 km · +1.900 m'],['2027-04-24','Trail de la Picota','14 km'],['2027-05-02','Media Maratón de Santander','21,1 km'],['2027-05-15','Kilómetro Vertical de Fuente Dé','2,6 km · +972 m'],['2027-05-22','El Soplao Speed Trail','21,2 km · +844 m'],['2027-06-12','Andorra by UTMB 50K','50 km · +3.400 m']];
+const RACES=[
+ ['2027-02-06','Epic Trail Villa de Cartes','30 km · +1.900 m','C · test','5:30–5:50','3:43–3:57 h'],
+ ['2027-03-21','Trail de Riotuerto','15 km · +800 m','C','4:45–5:05','1:33–1:39 h'],
+ ['2027-04-04','Trail Peña Cabarga','28 km · +1.900 m','B','4:55–5:26','3:10–3:30 h'],
+ ['2027-04-24','Trail de la Picota','14 km','C · rodaje','cómodo','sin objetivo'],
+ ['2027-05-02','Media Maratón de Santander','21,1 km · +45 m','B','3:50–3:59','1:21–1:24 h'],
+ ['2027-05-15','Kilómetro Vertical de Fuente Dé','2,6 km · +972 m','C','a tope','sin objetivo'],
+ ['2027-05-22','El Soplao Speed Trail','21,2 km · +844 m','C · ensayo','5:50–6:20','2:31–2:44 h'],
+ ['2027-06-12','Andorra by UTMB 50K','50 km · +3.400 m','A','5:52–6:31','6:45–7:30 h']];
 const dleft=f=>Math.round((Date.parse(f+'T12:00:00')-Date.parse(today()+'T12:00:00'))/864e5);
 async function home(){
   $('#app').hidden=true;$('#setup').hidden=true;$('#home').hidden=false;say('');
   $('#hello').textContent=new Date().toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long'});
   const up=RACES.filter(r=>dleft(r[0])>=0),A=RACES[RACES.length-1];
   $('#h-race').textContent='Objetivo: '+A[1];$('#h-days').textContent=dleft(A[0])>=0?dleft(A[0])+' días':'Completada';$('#h-sub').textContent=A[2]+' · 12 de junio de 2027';
-  const R=$('#h-races');R.textContent='';up.slice(0,5).forEach(r=>{const li=el('li');li.appendChild(el('b',r[1]));li.appendChild(el('span',dleft(r[0])===0?'hoy':'en '+dleft(r[0])+' días'));R.appendChild(li)});
+  const R=$('#h-races');R.textContent='';RACES.forEach(r=>{const li=el('li'),L=el('div'),Rr=el('div',null,'rr');
+    L.appendChild(el('b',r[1]));L.appendChild(el('small',new Date(r[0]+'T12:00:00').toLocaleDateString('es-ES',{day:'numeric',month:'long'})+' · '+r[2]));
+    L.appendChild(el('small','Ritmo esfuerzo objetivo: '+r[4]+(/\d/.test(r[4])?' /km':'')+' · '+r[5]));
+    Rr.appendChild(el('em',r[3]));Rr.appendChild(el('span',dleft(r[0])<0?'hecha':dleft(r[0])===0?'hoy':'en '+dleft(r[0])+' días'));
+    if(dleft(r[0])<0)li.className='done';li.appendChild(L);li.appendChild(Rr);R.appendChild(li)});
   const get=async u=>{try{const r=await fetch(u,{cache:'no-store'});return r.ok?await r.json():null}catch(e){return null}};
   const [p,a]=await Promise.all([get('public.json'),get('public-app.json')]);
   pubData={p,a};drawHome();
