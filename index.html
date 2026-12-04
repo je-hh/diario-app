@@ -103,6 +103,18 @@ ul.flags li.ok{background:var(--g2);border-left-color:var(--g)}
 .races{list-style:none;margin:0;padding:0;display:grid;gap:8px}.races li{display:flex;justify-content:space-between;gap:12px;padding:10px 12px;border-radius:8px;background:var(--bg2);border:1px solid var(--line)}
 .races b{font-weight:600}.races span{color:var(--mut);white-space:nowrap}
 #home .enter{margin-top:16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+
+.chart{position:relative;width:100%;min-height:200px}.chart svg{display:block;width:100%;height:auto;overflow:visible}
+.chart text{fill:var(--mut);font-size:11px;font-family:inherit;font-variant-numeric:tabular-nums}.chart .val{fill:var(--ink);font-weight:600}
+.chart .grid line{stroke:var(--line);stroke-dasharray:2 3}.chart .domain{display:none}.chart .tick line{stroke:var(--line)}
+.chart rect.bar{fill:var(--line2);transition:fill .12s}.chart rect.bar.hi{fill:var(--acc)}.chart rect.bar:hover{fill:var(--acc-h)}
+.chart .ref{stroke:var(--warn);stroke-width:1.5;stroke-dasharray:5 4}.chart .reft{fill:var(--warn);font-weight:600}
+.tip{position:absolute;pointer-events:none;z-index:3;background:var(--card);border:1px solid var(--line);border-radius:8px;box-shadow:var(--s16);padding:8px 10px;font-size:.82rem;line-height:1.35;white-space:nowrap;opacity:0;transition:opacity .1s}
+.tip b{display:block}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:.82rem;color:var(--mut);margin-bottom:6px}.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px}
+.kpi b small{display:inline;font-size:.8rem;font-weight:600;color:var(--mut)}
+#home .grid .span2{grid-column:1/-1}
+.marks{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,120px),1fr));gap:8px}
 </style>
 </head>
 <body>
@@ -113,8 +125,11 @@ ul.flags li.ok{background:var(--g2);border-left-color:var(--g)}
 <section id="home" hidden>
   <div class="card hero"><h2 id="h-race">Próxima carrera</h2><div class="big" id="h-days">—</div><p id="h-sub"></p></div>
   <div class="grid">
-    <div class="card"><h2>Esta semana</h2><div class="kpis" id="h-kpis"></div><p class="hint" id="h-upd"></p></div>
-    <div class="card"><h2>Kilómetros por semana</h2><svg class="ch" id="h-chart" viewBox="0 0 600 110" preserveAspectRatio="none" role="img" aria-label="Kilómetros por semana"></svg><p class="hint" id="h-chart-n"></p></div>
+    <div class="card span2"><h2>Resumen</h2><div class="kpis" id="h-kpis"></div><p class="hint" id="h-upd"></p></div>
+    <div class="card"><h2>Kilómetros por semana</h2><div class="chart" id="h-km"></div></div>
+    <div class="card"><h2>Horas por semana</h2><div class="chart" id="h-h"></div></div>
+    <div class="card span2"><h2>Kilómetros por mes, 2026</h2><div class="chart" id="h-mes"></div></div>
+    <div class="card"><h2>Mejores marcas</h2><div class="marks" id="h-marks"></div></div>
     <div class="card"><h2>Calendario 2027</h2><ul class="races" id="h-races"></ul></div>
   </div>
   <div class="enter"><button class="save" id="b-enter">Entrar con mi clave</button><span class="hint">Peso, sensaciones, suplementos y analíticas son privados.</span></div>
@@ -196,9 +211,11 @@ ul.flags li.ok{background:var(--g2);border-left-color:var(--g)}
 <section id="inf" hidden>
   <div class="card wide"><h2>Esta semana frente a la anterior</h2><div class="kpis" id="kpis"></div></div>
   <div class="card"><h2>Avisos</h2><ul class="flags" id="flags"></ul></div>
-  <div class="card"><h2>Carga interna semanal (esfuerzo × minutos)</h2><svg class="ch" id="c-load" viewBox="0 0 600 110" preserveAspectRatio="none" role="img" aria-label="Carga interna por semana"></svg><p class="hint" id="c-load-n"></p></div>
-  <div class="card"><h2>Peso, 28 días</h2><svg class="ch" id="c-peso" viewBox="0 0 600 110" preserveAspectRatio="none" role="img" aria-label="Peso"></svg><p class="hint" id="c-peso-n"></p></div>
-  <div class="card"><h2>Hidratos por hora en sesiones de 90 min o más</h2><div class="scroll"><table id="t-hc"></table></div></div>
+  <div class="card"><h2>Carga interna semanal (esfuerzo × minutos)</h2><div class="chart" id="c-load"></div><p class="hint" id="c-load-n"></p></div>
+  <div class="card"><h2>Peso, 28 días</h2><div class="chart" id="c-peso"></div><p class="hint" id="c-peso-n"></p></div>
+  <div class="card"><h2>Sensaciones, 28 días</h2><div class="legend" id="c-well-l"></div><div class="chart" id="c-well"></div></div>
+  <div class="card"><h2>Hidratos por hora en tiradas largas</h2><div class="chart" id="c-hc"></div><p class="hint">Objetivo: 60 g/h ahora, 90 g/h para Andorra.</p></div>
+  <div class="card wide"><h2>Detalle de sesiones de 90 min o más</h2><div class="scroll"><table id="t-hc"></table></div></div>
   <div class="card"><h2>Control a 145 ppm</h2><div class="scroll"><table id="t-ctl"></table></div></div>
   <div class="card wide"><h2>Últimos 14 días</h2><div class="scroll"><table id="t-dias"></table></div></div>
 </section>
@@ -211,6 +228,7 @@ ul.flags li.ok{background:var(--g2);border-left-color:var(--g)}
 </section>
 </div>
 </main>
+<script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
 <script>
 'use strict';
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
@@ -331,11 +349,50 @@ function el(t,x,c){const e=document.createElement(t);if(x!=null)e.textContent=x;
 function table(t,h,rows){t.textContent='';if(!rows.length){t.insertRow().insertCell().textContent='Sin registros todavía.';return}
   const hr=t.createTHead().insertRow();h.forEach(x=>hr.appendChild(el('th',x)));const b=t.createTBody();rows.forEach(r=>{const tr=b.insertRow();r.forEach(c=>tr.insertCell().textContent=c==null||c===''?'—':String(c))})}
 const NS='http://www.w3.org/2000/svg';
-function bars(svg,vals){svg.textContent='';const mx=Math.max(1,...vals),w=600/vals.length;vals.forEach((v,i)=>{const r=document.createElementNS(NS,'rect'),h=v/mx*95;
-  r.setAttribute('x',i*w+4);r.setAttribute('y',105-h);r.setAttribute('width',w-8);r.setAttribute('height',h);r.setAttribute('rx',3);r.setAttribute('fill',i===vals.length-1?'var(--acc)':'var(--line2)');r.style.animationDelay=i*40+'ms';svg.appendChild(r)})}
-function line(svg,pts){svg.textContent='';if(pts.length<2)return;const ys=pts.map(p=>p[1]),lo=Math.min(...ys)-.3,hi=Math.max(...ys)+.3;
-  const pl=document.createElementNS(NS,'polyline');pl.setAttribute('points',pts.map(p=>(p[0]*580+10).toFixed(1)+','+(100-(p[1]-lo)/(hi-lo)*90).toFixed(1)).join(' '));
-  pl.setAttribute('fill','none');pl.setAttribute('stroke','var(--acc)');pl.setAttribute('stroke-width','2.5');pl.setAttribute('vector-effect','non-scaling-stroke');svg.appendChild(pl)}
+
+// ---------- gráficos (D3) ----------
+function tipOf(box){let t=box.querySelector('.tip');if(!t){t=document.createElement('div');t.className='tip';box.appendChild(t)}return t}
+function showTip(box,ev,title,lines){const t=tipOf(box);t.textContent='';t.appendChild(el('b',title));lines.forEach(l=>t.appendChild(el('div',l)));const r=box.getBoundingClientRect();
+  let x=ev.clientX-r.left+12,y=ev.clientY-r.top-10;t.style.opacity=1;if(x+t.offsetWidth>r.width)x=Math.max(0,x-t.offsetWidth-24);t.style.left=x+'px';t.style.top=Math.max(0,y-t.offsetHeight)+'px'}
+function noData(box,msg){box.textContent='';box.appendChild(el('p',msg||'Sin datos todavía.','hint'))}
+// data: [{label,value,tip:[...]}]; opt:{unit,dec,avg,refs:[{v,t}],hi:índice destacado}
+function barChart(box,data,opt={}){
+  if(!window.d3)return noData(box,'Gráficos no disponibles sin conexión.');if(!data.length)return noData(box);
+  box.textContent='';const W=Math.max(280,box.clientWidth||600),H=Math.round(Math.min(260,Math.max(190,W*.42))),m={t:22,r:opt.refs||opt.avg?44:8,b:26,l:34},dec=opt.dec??0;
+  const svg=d3.select(box).append('svg').attr('viewBox','0 0 '+W+' '+H).attr('role','img').attr('aria-label',opt.aria||'Gráfico de barras');
+  const x=d3.scaleBand().domain(data.map((d,i)=>i)).range([m.l,W-m.r]).padding(.28);
+  const top=Math.max(d3.max(data,d=>d.value)||1,...(opt.refs||[]).map(r=>r.v))*1.12,y=d3.scaleLinear().domain([0,top]).nice().range([H-m.b,m.t]);
+  svg.append('g').attr('class','grid').attr('transform','translate('+m.l+',0)').call(d3.axisLeft(y).ticks(4).tickSize(-(W-m.l-m.r)).tickFormat(d=>d.toLocaleString('es-ES')));
+  const every=Math.ceil(data.length/Math.max(3,Math.floor((W-m.l-m.r)/52)));
+  svg.append('g').attr('transform','translate(0,'+(H-m.b)+')').call(d3.axisBottom(x).tickSize(0).tickPadding(8).tickFormat(i=>i%every===(data.length-1)%every?data[i].label:''));
+  const hi=opt.hi??data.length-1,small=x.bandwidth()<26;
+  svg.append('g').selectAll('rect').data(data).join('rect').attr('class',(d,i)=>'bar'+(i===hi?' hi':'')).attr('x',(d,i)=>x(i)).attr('width',x.bandwidth()).attr('rx',Math.min(4,x.bandwidth()/2))
+    .attr('y',y(0)).attr('height',0).on('pointermove',(ev,d)=>showTip(box,ev,d.title||d.label,d.tip||[fmt(d.value,dec)+(opt.unit||'')])).on('pointerleave',()=>tipOf(box).style.opacity=0)
+    .transition().duration(500).delay((d,i)=>i*25).attr('y',d=>y(d.value)).attr('height',d=>y(0)-y(d.value));
+  svg.append('g').selectAll('text').data(data).join('text').attr('class','val').attr('text-anchor','middle').attr('x',(d,i)=>x(i)+x.bandwidth()/2).attr('y',d=>y(d.value)-5)
+    .text((d,i)=>(!small||i===hi)&&d.value?fmt(d.value,dec):'');
+  const refs=[...(opt.refs||[])];if(opt.avg){refs.push({v:d3.mean(data,d=>d.value),t:'media'})}
+  refs.forEach(r=>{svg.append('line').attr('class','ref').attr('x1',m.l).attr('x2',W-m.r).attr('y1',y(r.v)).attr('y2',y(r.v));svg.append('text').attr('class','reft').attr('x',W-m.r+4).attr('y',y(r.v)+4).text(r.t)});
+}
+// series: [{name,color,pts:[{d:'AAAA-MM-DD',v}]}]; opt:{unit,dec,domain,legend:elemento}
+function lineChart(box,series,opt={}){
+  if(!window.d3)return noData(box,'Gráficos no disponibles sin conexión.');series=series.filter(s=>s.pts.length>1);if(!series.length)return noData(box,'Hacen falta al menos dos registros.');
+  box.textContent='';const W=Math.max(280,box.clientWidth||600),H=Math.round(Math.min(260,Math.max(190,W*.42))),m={t:14,r:44,b:26,l:38},dec=opt.dec??1,P=s=>new Date(s+'T12:00:00');
+  const all=series.flatMap(s=>s.pts),x=d3.scaleTime().domain(d3.extent(all,p=>P(p.d))).range([m.l,W-m.r]);
+  const ext=opt.domain||(e=>{const pad=Math.max(.3,(e[1]-e[0])*.2);return [e[0]-pad,e[1]+pad]})(d3.extent(all,p=>p.v)),y=d3.scaleLinear().domain(ext).range([H-m.b,m.t]);
+  const svg=d3.select(box).append('svg').attr('viewBox','0 0 '+W+' '+H).attr('role','img').attr('aria-label',opt.aria||'Gráfico de líneas');
+  svg.append('g').attr('class','grid').attr('transform','translate('+m.l+',0)').call(d3.axisLeft(y).ticks(4).tickSize(-(W-m.l-m.r)).tickFormat(d=>fmt(d,opt.tickDec??dec)));
+  svg.append('g').attr('transform','translate(0,'+(H-m.b)+')').call(d3.axisBottom(x).ticks(Math.max(2,Math.floor(W/110))).tickSize(0).tickPadding(8).tickFormat(d=>d.toLocaleDateString('es-ES',{day:'numeric',month:'short'})));
+  const ln=d3.line().x(p=>x(P(p.d))).y(p=>y(p.v)).curve(d3.curveMonotoneX);
+  series.forEach(s=>{const path=svg.append('path').attr('d',ln(s.pts)).attr('fill','none').style('stroke',s.color).attr('stroke-width',2.5).attr('stroke-linecap','round');
+    const L=path.node().getTotalLength();path.attr('stroke-dasharray',L).attr('stroke-dashoffset',L).transition().duration(700).attr('stroke-dashoffset',0).on('end',()=>path.attr('stroke-dasharray',null));
+    svg.append('g').selectAll('circle').data(s.pts).join('circle').attr('cx',p=>x(P(p.d))).attr('cy',p=>y(p.v)).attr('r',series.length>1?2.5:3.5).style('fill','var(--card)').style('stroke',s.color).attr('stroke-width',2)
+      .on('pointermove',(ev,p)=>showTip(box,ev,P(p.d).toLocaleDateString('es-ES',{weekday:'short',day:'numeric',month:'short'}),[s.name+': '+fmt(p.v,dec)+(opt.unit||'')])).on('pointerleave',()=>tipOf(box).style.opacity=0);
+    if(series.length===1){const last=s.pts[s.pts.length-1];svg.append('text').attr('class','val').attr('x',x(P(last.d))+7).attr('y',y(last.v)+4).text(fmt(last.v,dec))}});
+  if(opt.legend){opt.legend.textContent='';series.forEach(s=>{const sp=el('span');const i=document.createElement('i');i.style.background=s.color;sp.appendChild(i);sp.appendChild(document.createTextNode(s.name));opt.legend.appendChild(sp)})}
+}
+const wlabel=f=>new Date(f+'T12:00:00').toLocaleDateString('es-ES',{day:'numeric',month:'short'});
+let redraw=null;addEventListener('resize',()=>{clearTimeout(redraw);redraw=setTimeout(()=>{if(!$('#home').hidden)drawHome();else refresh()},200)});
 function refresh(){
   const L=light(),dot=$('#dot');
   const hr=new Date().getHours();$('#hello').textContent=(hr<13?'Buenos días':hr<20?'Buenas tardes':'Buenas noches')+' · '+new Date().toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long'});
@@ -365,8 +422,16 @@ function refresh(){
   const tp=pm(w1).filter(p=>p.tope==='No'||p.tope==='A ratos no').length;if(tp>=2)add('El tope de pulso no se respetó en '+tp+' sesiones.');
   if(fz(w1)<2)add('Menos de 2 sesiones de fuerza esta semana.');
   if(!F.children.length){add('Sin avisos esta semana.');F.firstChild.className='ok'}
-  const wk=[];for(let i=7;i>=0;i--)wk.push(sum(range(i*7+6,i*7).map(load)));bars($('#c-load'),wk);$('#c-load-n').textContent='Últimas 8 semanas; la barra oscura es la actual ('+fmt(wk[7],0)+').';
-  const ps=range(27,0).map((d,i)=>[i/27,(day(d).am||{}).peso]).filter(p=>typeof p[1]==='number');line($('#c-peso'),ps);$('#c-peso-n').textContent=ps.length>1?'De '+fmt(ps[0][1])+' a '+fmt(ps[ps.length-1][1])+' kg.':'Aún no hay suficientes pesos.';
+  const wk=[];for(let i=11;i>=0;i--){const ds=range(i*7+6,i*7),ps=pm(ds);wk.push({label:wlabel(ds[0]),title:'Semana del '+wlabel(ds[0]),value:sum(ds.map(load)),tip:['Carga: '+fmt(sum(ds.map(load)),0),'Minutos: '+fmt(sum(ps.map(p=>p.min||0)),0),'Sesiones: '+ps.filter(p=>p.min).length]})}
+  if(wk.some(w=>w.value))barChart($('#c-load'),wk,{avg:true,aria:'Carga interna por semana'});else noData($('#c-load'),'Registra el esfuerzo y la duración de tus sesiones para ver la carga.');
+  $('#c-load-n').textContent='Últimas 12 semanas. La barra azul es la actual; la línea, tu media.';
+  const pw=range(27,0).map(d=>({d,v:(day(d).am||{}).peso})).filter(p=>typeof p.v==='number');
+  lineChart($('#c-peso'),[{name:'Peso',color:'var(--acc)',pts:pw}],{unit:' kg',aria:'Peso de los últimos 28 días'});
+  $('#c-peso-n').textContent=pw.length>1?'De '+fmt(pw[0].v)+' a '+fmt(pw[pw.length-1].v)+' kg ('+(pw[pw.length-1].v-pw[0].v>=0?'+':'')+fmt(pw[pw.length-1].v-pw[0].v)+').':'';
+  const ws=(k,n,c)=>({name:n,color:c,pts:range(27,0).map(d=>({d,v:(day(d).am||{})[k]})).filter(p=>typeof p.v==='number')});
+  lineChart($('#c-well'),[ws('sueno','Sueño','var(--acc)'),ws('piernas','Piernas','var(--g)'),ws('energia','Energía','var(--a)')],{domain:[.5,5.5],dec:0,legend:$('#c-well-l'),aria:'Sueño, piernas y energía'});
+  const lg=range(89,0).map(d=>[d,day(d).pm]).filter(x=>x[1]&&x[1].min>=90&&typeof x[1].hc==='number').map(([d,p])=>({label:wlabel(d),title:wlabel(d)+' · '+(p.tipo||'Sesión'),value:Math.round(p.hc/(p.min/60)),tip:[Math.round(p.hc/(p.min/60))+' g/h',p.min+' min · '+p.hc+' g','Estómago: '+(p.gi||'—')]}));
+  if(lg.length)barChart($('#c-hc'),lg,{unit:' g/h',refs:[{v:60,t:'60'},{v:90,t:'90'}],aria:'Hidratos por hora'});else noData($('#c-hc'),'Aparecerá cuando registres una tirada de 90 min o más con lo que comiste.');
   const all=range(89,0).reverse();
   table($('#t-hc'),['Fecha','Sesión','Min','Hidratos g','g/h','mL/h','Sodio mg/h','Estómago'],all.map(d=>[d,day(d).pm]).filter(x=>x[1]&&x[1].min>=90).slice(0,15).map(([d,p])=>[d,p.tipo,p.min,p.hc,p.hc!=null?Math.round(p.hc/(p.min/60)):null,p.ml!=null?Math.round(p.ml/(p.min/60)):null,p.na!=null?Math.round(p.na/(p.min/60)):null,p.gi]));
   const meds=Object.values(months).flatMap(m=>m.medidas||[]).sort((a,b)=>a.fecha<b.fecha?1:-1);
@@ -386,14 +451,29 @@ async function home(){
   const R=$('#h-races');R.textContent='';up.slice(0,5).forEach(r=>{const li=el('li');li.appendChild(el('b',r[1]));li.appendChild(el('span',dleft(r[0])===0?'hoy':'en '+dleft(r[0])+' días'));R.appendChild(li)});
   const get=async u=>{try{const r=await fetch(u,{cache:'no-store'});return r.ok?await r.json():null}catch(e){return null}};
   const [p,a]=await Promise.all([get('public.json'),get('public-app.json')]);
-  const K=$('#h-kpis');K.textContent='';const k=(l,v)=>{const d=el('div',null,'kpi');d.appendChild(el('span',l));d.appendChild(el('b',v));K.appendChild(d)};
-  if(p&&p.semana){k('Kilómetros',fmt(+p.semana.km,1));k('Horas',fmt(+p.semana.horas,1));k('Sesiones',String(+p.semana.sesiones||0))}
-  if(a){if(a.racha!=null)k('Días seguidos registrados',String(+a.racha));if(a.fuerza!=null)k('Sesiones de fuerza',String(+a.fuerza))}
-  if(!K.children.length)K.appendChild(el('p','Todavía no hay datos publicados.','hint'));
-  $('#h-upd').textContent=p&&p.actualizado?'Datos de entrenamiento actualizados el '+String(p.actualizado).slice(0,10)+'.':'';
-  const wk=p&&Array.isArray(p.km_semanas)?p.km_semanas.map(Number).filter(isFinite):[];
-  if(wk.length){bars($('#h-chart'),wk);$('#h-chart-n').textContent='Últimas '+wk.length+' semanas; la barra oscura es la actual.'}else $('#h-chart-n').textContent='Sin datos todavía.';
+  pubData={p,a};drawHome();
 }
+let pubData={};
+function drawHome(){
+  const {p,a}=pubData,K=$('#h-kpis');K.textContent='';
+  const k=(l,v,u,sub)=>{const d=el('div',null,'kpi');d.appendChild(el('span',l));const b=el('b',v);if(u)b.appendChild(el('small',' '+u));d.appendChild(b);if(sub)d.appendChild(el('small',sub));K.appendChild(d)};
+  const W=p&&Array.isArray(p.semanas)?p.semanas.filter(w=>w&&isFinite(+w.km)):[];
+  if(W.length){const c=W[W.length-1],pv=W[W.length-2],l4=W.slice(-4),S=(arr,f)=>arr.reduce((s,w)=>s+(+w[f]||0),0);
+    k('Esta semana',fmt(+c.km,1),'km',pv?'anterior: '+fmt(+pv.km,1)+' km':'');k('Tiempo esta semana',fmt(+c.h,1),'h',(+c.n||0)+' sesiones');
+    k('Últimas 4 semanas',fmt(S(l4,'km'),0),'km',fmt(S(l4,'h'),1)+' h · '+S(l4,'n')+' sesiones');k('Media semanal',fmt(S(l4,'km')/l4.length,1),'km','últimas 4 semanas')}
+  if(p&&p.anio){k('Total '+(+p.anio.anio||''),fmt(+p.anio.km,0),'km',fmt(+p.anio.h,0)+' h · '+(+p.anio.n||0)+' sesiones')}
+  if(a&&a.racha!=null)k('Racha de registro',String(+a.racha),'días');
+  if(!K.children.length)K.appendChild(el('p','Todavía no hay datos publicados.','hint'));
+  $('#h-upd').textContent=p&&p.actualizado?'Datos de entrenamiento de COROS, actualizados el '+P10(p.actualizado)+'.':'';
+  const tip=w=>['Distancia: '+fmt(+w.km,1)+' km','Tiempo: '+fmt(+w.h,1)+' h','Sesiones: '+(+w.n||0)];
+  barChart($('#h-km'),W.map(w=>({label:wlabel(String(w.s)),title:'Semana del '+wlabel(String(w.s)),value:+w.km,tip:tip(w)})),{avg:true,dec:0,unit:' km',aria:'Kilómetros por semana'});
+  barChart($('#h-h'),W.map(w=>({label:wlabel(String(w.s)),title:'Semana del '+wlabel(String(w.s)),value:+w.h,tip:tip(w)})),{avg:true,dec:1,unit:' h',aria:'Horas por semana'});
+  const M=p&&Array.isArray(p.meses)?p.meses:[];
+  barChart($('#h-mes'),M.map(m=>({label:String(m.m),title:String(m.m),value:+m.km,tip:['Distancia: '+fmt(+m.km,0)+' km','Tiempo: '+fmt(+m.h,1)+' h']})),{avg:true,dec:0,unit:' km',aria:'Kilómetros por mes'});
+  const X=$('#h-marks');X.textContent='';(p&&Array.isArray(p.marcas)?p.marcas:[]).forEach(m=>{const d=el('div',null,'kpi');d.appendChild(el('span',String(m.d)));d.appendChild(el('b',String(m.t)));d.appendChild(el('small',String(m.f||'')));X.appendChild(d)});
+  if(!X.children.length)X.appendChild(el('p','Sin marcas publicadas.','hint'));
+}
+const P10=x=>new Date(String(x).slice(0,10)+'T12:00:00').toLocaleDateString('es-ES',{day:'numeric',month:'long'});
 $('#b-enter').onclick=()=>{$('#home').hidden=true;$('#setup').hidden=false;say('Conecta tu repositorio de datos para empezar.')};
 // la aplicación publica solo racha y fuerza, y solo si la clave tiene permiso sobre el repositorio de la aplicación
 let pubOff=false;
